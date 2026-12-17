@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mini Agentic AI (Chat + ML + Gen + Tools)</title>
+
+  <!-- TensorFlow.js & MobileNet for ML Camera Scanner -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@3.21.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.0/dist/mobilenet.min.js"></script>
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body {
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      justify-content: center;
+      padding: 12px 10px;
+      min-height: 100vh;
+    }
+    .app {
+      width: 100%;
+      max-width: 480px;
+      background: #1e293b;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.4);
+      display: flex;
+      flex-direction: column;
+      height: fit-content;
+    }
+    .header {
+      background: linear-gradient(135deg, #2563eb, #7c3aed);
+      padding: 14px 16px;
+      text-align: center;
+    }
+    .header h1 { font-size: 20px; margin-bottom: 3px; }
+    .header p { font-size: 11px; opacity: 0.92; }
+
+    /* Live Balance Bar */
+    .stats-bar {
+      display: flex;
+      background: #0f172a;
+      border-bottom: 1px solid #334155;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .stat { flex: 1; }
+    .stat small { font-size: 10px; color: #94a3b8; display: block; }
+    .stat strong { font-size: 14px; }
+    .c-bal { color: #38bdf8; }
+    .c-inc { color: #4ade80; }
+    .c-exp { color: #f87171; }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      background: #0f172a;
+      padding: 6px;
+      gap: 6px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 9px 4px;
+      border: none;
+      border-radius: 8px;
+      background: #1e293b;
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #2563eb;
+      color: #fff;
+    }
+
+    .panel { display: none; padding: 12px; }
+    .panel.active { display: block; }
+
+    /* Chat Area */
+    .chat-box {
+      height: 310px;
+      overflow-y: auto;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-bottom: 8px;
+    }
+    .msg {
+      max-width: 88%;
+      padding: 9px 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.45;
+      word-wrap: break-word;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: #2563eb;
+      color: #fff;
+      border-bottom-right-radius: 3px;
+    }
+    .msg.bot {
+      align-self: flex-start;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #f1f5f9;
+      border-bottom-left-radius: 3px;
+    }
+    .tool-tag {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-bottom: 4px;
+      background: #334155;
+      color: #38bdf8;
+    }
+    .chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .chip {
+      background: #0f172a;
+      border: 1px solid #475569;
+      color: #cbd5e1;
+      padding: 5px 9px;
+      border-radius: 16px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .chip.danger { border-color: #ef4444; color: #fca5a5; }
+    .input-row {
+      display: flex;
+      gap: 6px;
+    }
+    .input-row input {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #fff;
+      font-size: 13px;
+      outline: none;
+    }
+    .btn-mic, .btn-send {
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .btn-mic {
+      width: 42px;
+      background: #334155;
+      color: #fff;
+      font-size: 17px;
+    }
+    .btn-mic.listening { background: #dc2626; }
+    .btn-send {
+      padding: 0 14px;
+      background: #2563eb;
+      color: #fff;
+      font-size: 13px;
+    }
+
+    /* ML Scanner Panel */
+    .ml-status {
+      text-align: center;
+      font-size: 12px;
+      padding: 7px;
+      border-radius: 8px;
+      background: #0f172a;
+      color: #facc15;
+      margin-bottom: 10px;
+    }
+    .ml-status.ready { color: #4ade80; }
+    .ml-status.err { color: #f87171; }
+    .video-box {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #334155;
+      margin-bottom: 10px;
+    }
+    video { width: 100%; height: 100%; object-fit: cover; }
+    .btn-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .btn-row button {
+      flex: 1;
+      padding: 11px;
+      border: none;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+    }
+    .btn-cam { background: #475569; }
+    .btn-scan { background: #7c3aed; }
+    .btn-scan:disabled { opacity: 0.45; cursor: not-allowed; }
+    .ml-result {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+      font-size: 13px;
+    }
+    .ml-result strong { color: #38bdf8; font-size: 18px; display: block; text-transform: capitalize; }
+
+    /* History Panel */
+    ul { list-style: none; display: flex; flex-direction: column; gap: 7px; max-height: 300px; overflow-y: auto; }
+    li {
+      background: #0f172a;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border-left: 4px solid #64748b;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+    li.income { border-left-color: #4ade80; }
+    li.expense { border-left-color: #f87171; }
+    .del-btn {
+      background: #7f1d1d;
+      color: #fecaca;
+      border: none;
+      border-radius: 5px;
+      padding: 3px 7px;
+      font-size: 11px;
+      cursor: pointer;
+      margin-left: 8px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <div class="header">
+    <h1>🤖 Agentic AI Super App</h1>
+    <p>Agentic Tools • Smart Chat (LLM) • Gen Tips • ML Camera</p>
+  </div>
+
+  <div class="stats-bar">
+    <div class="stat"><small>Balance</small><strong id="bal" class="c-bal">₹0</strong></div>
+    <div class="stat"><small>Income</small><strong id="inc" class="c-inc">₹0</strong></div>
+    <div class="stat"><small>Expense</small><strong id="exp" class="c-exp">₹0</strong></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="openTab(0)">Agent Chat</button>
+    <button class="tab-btn" onclick="openTab(1)">ML Scanner</button>
+    <button class="tab-btn" onclick="openTab(2)">History</button>
+  </div>
+
+  <!-- TAB 1: AGENTIC CHAT -->
+  <div class="panel active" id="tab-0">
+    <div class="chat-box" id="chat-box">
+      <div class="msg bot">
+        <span class="tool-tag">🧠 Agent Ready</span><br>
+        Namaste! Main tumhara <b>Agentic AI</b> hoon. Jo bologe uske hisab se main khud <b>Tool</b> chalaunga:<br><br>
+        • <b>Calculation:</b> "250 * 4" ya "chini 2.5 kg 45 ke bhav"<br>
+        • <b>Hisab add:</b> "chini 120 kharcha" / "salary 5000 mila"<br>
+        • <b>Camera tool:</b> "camera kholo" ya "scan karo"<br>
+        • <b>Reset tool:</b> "sab zero kardo"<br>
+        • <b>Gen AI tip:</b> "budget tip do"
+      </div>
+    </div>
+
+    <div class="chips">
+      <span class="chip" onclick="quickMsg('hisab batao')">Hisab</span>
+      <span class="chip" onclick="quickMsg('chini 2 kg 45')">Chini Calc</span>
+      <span class="chip" onclick="quickMsg('camera kholo')">Scan Tool</span>
+      <span class="chip" onclick="quickMsg('budget tip do')">Gen Tip</span>
+      <span class="chip danger" onclick="quickMsg('sab zero kardo')">Sab Zero</span>
+    </div>
+
+    <div class="input-row">
+      <button class="btn-mic" id="mic-btn" onclick="startVoice()">🎤</button>
+      <input type="text" id="chat-input" placeholder="Bolo ya type karo..." />
+      <button class="btn-send" onclick="agentRun()">Send</button>
+    </div>
+  </div>
+
+  <!-- TAB 2: ML SCANNER -->
+  <div class="panel" id="tab-1">
+    <div id="ml-status" class="ml-status">ML Model load ho raha hai...</div>
+    <div class="video-box">
+      <video id="webcam" autoplay playsinline muted></video>
+    </div>
+    <div class="btn-row">
+      <button class="btn-cam" onclick="startCamera()">Camera On / Switch</button>
+      <button class="btn-scan" id="scan-btn" onclick="scanObject()" disabled>Scan & Analyze</button>
+    </div>
+    <div class="ml-result" id="ml-result">
+      Cheez ko camera ke samne rakho aur <b>Scan & Analyze</b> dabao.
+    </div>
+  </div>
+
+  <!-- TAB 3: HISTORY -->
+  <div class="panel" id="tab-2">
+    <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:13px;">
+      <strong>Saved Entries</strong>
+      <button onclick="resetAll()" style="background:none;border:none;color:#f87171;font-weight:600;cursor:pointer;">Sab Zero Kardo</button>
+    </div>
+    <ul id="history-list"></ul>
+  </div>
+</div>
+
+<canvas id="snap" style="display:none;"></canvas>
+
+<script>
+  let entries = JSON.parse(localStorage.getItem('agent_entries')) || [];
+  let model = null, stream = null, useBack = true;
+
+  const chatBox = document.getElementById('chat-box');
+  const chatInput = document.getElementById('chat-input');
+  const mlStatus = document.getElementById('ml-status');
+  const scanBtn = document.getElementById('scan-btn');
+  const mlResult = document.getElementById('ml-result');
+  const video = document.getElementById('webcam');
+  const snap = document.getElementById('snap');
+
+  function inr(n) {
+    return '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  }
+
+  function save() {
+    localStorage.setItem('agent_entries', JSON.stringify(entries));
+    renderStats();
+  }
+
+  function totals() {
+    let inc = 0, exp = 0;
+    entries.forEach(e => e.type === 'income' ? inc += e.amount : exp += e.amount);
+    return { inc, exp, bal: inc - exp };
+  }
+
+  function renderStats() {
+    const { inc, exp, bal } = totals();
+    document.getElementById('bal').textContent = inr(bal);
+    document.getElementById('inc').textContent = inr(inc);
+    document.getElementById('exp').textContent = inr(exp);
+
+    const ul = document.getElementById('history-list');
+    ul.innerHTML = entries.length === 0 ? '<p style="color:#94a3b8;text-align:center;font-size:12px;">Koi entry nahi hai.</p>' : '';
+    entries.slice().reverse().forEach(e => {
+      const li = document.createElement('li');
+      li.className = e.type;
+      li.innerHTML = `
+        <div><strong>${e.title}</strong><br><small style="color:#94a3b8;">${e.date}</small></div>
+        <div>
+          <strong style="color:${e.type === 'income' ? '#4ade80' : '#f87171'}">
+            ${e.type === 'income' ? '+' : '-'}${inr(e.amount)}
+          </strong>
+          <button class="del-btn" onclick="delEntry(${e.id})">X</button>
+        </div>
+      `;
+      ul.appendChild(li);
+    });
+  }
+
+  function addEntry(title, amount, type) {
+    entries.push({
+      id: Date.now(),
+      title,
+      amount: Number(amount),
+      type,
+      date: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+    });
+    save();
+  }
+
+  function delEntry(id) {
+    entries = entries.filter(e => e.id !== id);
+    save();
+  }
+
+  function resetAll() {
+    entries = [];
+    save();
+    botMsg('🛠 Tool: Reset', 'Done! Saara hisab <b>₹0</b> (zero) kar diya gaya hai.');
+  }
+
+  function openTab(i) {
+    document.querySelectorAll('.tab-btn').forEach((b, idx) => b.classList.toggle('active', idx === i));
+    document.querySelectorAll('.panel').forEach((p, idx) => p.classList.toggle('active', idx === i));
+    if (i === 1) {
+      if (!stream) startCamera();
+      if (!model) loadML();
+    }
+  }
+
+  function userMsg(t) {
+    const d = document.createElement('div');
+    d.className = 'msg user';
+    d.textContent = t;
+    chatBox.appendChild(d);
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+
+  function botMsg(tag, html) {
+    const d = document.createElement('div');
+    d.className = 'msg bot';
+    d.innerHTML = `<span class="tool-tag">${tag}</span><br>${html}`;
+    chatBox.appendChild(d);
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+
+  function quickMsg(t) {
+    chatInput.value = t;
+    agentRun();
+  }
+
+  function speak(t) {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t);
+    u.lang = 'en-IN';
+    u.rate = 0.95;
+    window.speechSynthesis.speak(u);
+  }
+
+  // Voice Input
+  let recog;
+  if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    recog = new SR();
+    recog.lang = 'hi-IN';
+    recog.onstart = () => document.getElementById('mic-btn').classList.add('listening');
+    recog.onend = () => document.getElementById('mic-btn').classList.remove('listening');
+    recog.onresult = (e) => {
+      chatInput.value = e.results[0][0].transcript;
+      agentRun();
+    };
+  }
+  function startVoice() {
+    if (!recog) return botMsg('⚠️ Mic', 'Chrome browser use karo voice ke liye.');
+    try { recog.start(); } catch { recog.stop(); }
+  }
+
+  chatInput.addEventListener('keypress', e => { if (e.key === 'Enter') agentRun(); });
+
+  // ====== AGENTIC AI ROUTER (Decides which tool to call) ======
+  function agentRun() {
+    const raw = chatInput.value.trim();
+    if (!raw) return;
+    userMsg(raw);
+    chatInput.value = '';
+    const t = raw.toLowerCase();
+
+    // TOOL 1: Reset / Zero Tool
+    if (/zero|0 kar|reset|clear|sab delete|sara delete|sab saaf/.test(t)) {
+      resetAll();
+      speak('Sab zero kar diya gaya hai.');
+      return;
+    }
+
+    // TOOL 2: Camera / ML Scanner Tool
+    if (/camera|scan|photo|dikha|pehc/.test(t)) {
+      openTab(1);
+      botMsg('📷 Tool: ML Scanner Activated', 'Camera khol diya hai. Cheez dikha kar <b>Scan & Analyze</b> dabao!');
+      return;
+    }
+
+    // TOOL 3: Grocery / KG Price Calculator (e.g. "chini 2.5 kg 45")
+    const kgMatch = t.match(/(\d+(\.\d+)?)\s*(kg|kilo|g|gm|gram|l|liter|litre)/);
+    if (kgMatch) {
+      const qty = parseFloat(kgMatch[1]);
+      const unit = kgMatch[3];
+      const allNums = t.match(/\d+(\.\d+)?/g).map(Number);
+      let item = raw.replace(/\d+(\.\d+)?/g, '').replace(/(kg|kilo|g|gm|gram|l|liter|litre|ka|ke|ki|kitna|kitne|bhav|rate|price|rs|rupaye|mein|se)/gi, '').trim() || 'Item';
+
+      if (allNums.length >= 2) {
+        const rate = allNums[allNums.length - 1];
+        const total = (unit === 'g' || unit === 'gm' || unit === 'gram') ? (qty / 1000) * rate : qty * rate;
+        botMsg('🧮 Tool: Smart Rate Calculator',
+          `<b>${item}</b>: ${qty} ${unit} × ${inr(rate)}/unit<br>` +
+          `Total daam = <b>${inr(total)}</b><br>` +
+          `<i>Add karna ho to likho: "${item} ${total} kharcha"</i>`
+        );
+      } else {
+        const grams = unit.includes('k') ? qty * 1000 : qty;
+        botMsg('🧮 Tool: Unit Converter',
+          `<b>${item}</b>: ${qty} ${unit} = <b>${grams} gram</b>.<br>` +
+          `Agar daam nikalna ho to rate bhi likho, jaise: <b>"chini ${qty} ${unit} 45"</b>`
+        );
+      }
+      return;
+    }
+
+    // TOOL 4: Math Expression Calculator (e.g. "250 * 4 + 50")
+    if (/^[\d\s+\-*/().]+$/.test(t) && /[+\-*/]/.test(t)) {
+      try {
+        const ans = Function('"use strict";return (' + t + ')')();
+        botMsg('🧮 Tool: Calculator', `${t} = <b>${ans}</b>`);
+      } catch {
+        botMsg('⚠️ Calculator', 'Calculation samajh nahi aayi.');
+      }
+      return;
+    }
+
+    // TOOL 5: Gen AI Budget Tip
+    if (/tip|advice|salaah|bachat|save|budget/.test(t)) {
+      const { inc, exp, bal } = totals();
+      let tip = 'Roz ke chhote kharche (chai, snacks) note karte raho — mahine ke end mein yahi sabse bada difference banate hain.';
+      if (exp > inc && inc > 0) tip = '⚠️ Tumhara kharcha aamdani se zyada ho gaya hai! Agle kuch din sirf zaroori cheezon par hi kharch karo.';
+      else if (bal > 0) tip = `Badhiya! Tumhare paas ${inr(bal)} bache hain. Iska kam se kam 20% (${inr(bal * 0.2)}) alag savings mein rakh lo.`;
+      botMsg('✨ Tool: Gen AI Tip', tip);
+      return;
+    }
+
+    // TOOL 6: Hisab / Balance Tool
+    if (/hisab|balance|summary|total|kitna bacha/.test(t)) {
+      const { inc, exp, bal } = totals();
+      botMsg('📊 Tool: Ledger Summary',
+        `• Income: <b>${inr(inc)}</b><br>` +
+        `• Expense: <b>${inr(exp)}</b><br>` +
+        `• Balance: <b>${inr(bal)}</b> (${entries.length} entries)`
+      );
+      return;
+    }
+
+    // TOOL 7: Expense / Income Tracker Tool
+    const num = t.match(/(\d+(\.\d+)?)/);
+    if (num) {
+      const amt = parseFloat(num[1]);
+      const isInc = /mila|aaya|salary|income|profit|plus|credit/.test(t);
+      let title = raw.replace(num[0], '').replace(/\b(kharcha|kharch|mila|aaya|income|expense|add|karo|kardo|rs|rupaye|₹)\b/gi, '').trim() || (isInc ? 'Income' : 'Kharcha');
+      addEntry(title, amt, isInc ? 'income' : 'expense');
+      const { bal } = totals();
+      botMsg(isInc ? '✅ Tool: Income Added' : '💸 Tool: Expense Added',
+        `<b>${title}</b>: ${isInc ? '+' : '-'}${inr(amt)}<br>Naya Balance: <b>${inr(bal)}</b>`
+      );
+      return;
+    }
+
+    // TOOL 8: Smart Chat Fallback
+    botMsg('💬 Agent Chat',
+      'Samajh gaya! Main ye kar sakta hoon:<br>' +
+      '• <b>chini 2 kg 45</b> (daam nikalna)<br>' +
+      '• <b>120 * 5</b> (calculator)<br>' +
+      '• <b>doodh 60 kharcha</b> (hisab add)<br>' +
+      '• <b>camera kholo</b> (ML object scan)<br>' +
+      '• <b>sab zero kardo</b> (full reset)'
+    );
+  }
+
+  // ====== ML CAMERA SCANNER ======
+  async function loadML() {
+    mlStatus.textContent = 'Fast ML Model load ho raha hai...';
+    try {
+      await tf.setBackend('cpu');
+      await tf.ready();
+      model = await mobilenet.load({ version: 1, alpha: 0.25 });
+      mlStatus.textContent = '✅ ML Model Ready!';
+      mlStatus.className = 'ml-status ready';
+      scanBtn.disabled = false;
+    } catch (e) {
+      mlStatus.textContent = '❌ ML Load error: ' + e.message;
+      mlStatus.className = 'ml-status err';
+    }
+  }
+
+  async function startCamera() {
+    if (stream) stream.getTracks().forEach(tr => tr.stop());
+    const mode = useBack ? 'environment' : 'user';
+    useBack = !useBack;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: mode } }, audio: false });
+      video.srcObject = stream;
+      await video.play();
+    } catch (e) {
+      mlStatus.textContent = '❌ Camera permission allow karo!';
+      mlStatus.className = 'ml-status err';
+    }
+  }
+
+  async function scanObject() {
+    if (!model || !stream) return;
+    scanBtn.disabled = true;
+    scanBtn.textContent = 'Analyzing...';
+    snap.width = 224;
+    snap.height = 224;
+    snap.getContext('2d').drawImage(video, 0, 0, 224, 224);
+
+    try {
+      const preds = await model.classify(snap);
+      if (preds && preds.length) {
+        const name = preds[0].className.split(',')[0];
+        const pct = (preds[0].probability * 100).toFixed(1);
+        mlResult.innerHTML = `<strong>${name}</strong>Confidence: ${pct}%<br><small style="color:#94a3b8;">Agent ne ise chat mein bhi bhej diya hai!</small>`;
+        speak(`This looks like ${name}`);
+        botMsg('📷 Tool: ML Vision Analysis', `Mujhe camera mein <b>${name}</b> dikha (${pct}% sure).`);
+      }
+    } catch (e) {
+      mlResult.textContent = 'Scan error: ' + e.message;
+    }
+    scanBtn.disabled = false;
+    scanBtn.textContent = 'Scan & Analyze';
+  }
+
+  renderStats();
+</script>
+</body>
+</html>
